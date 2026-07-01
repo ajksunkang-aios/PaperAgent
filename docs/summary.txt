@@ -1,0 +1,183 @@
+================================================================================
+  If Papers Could Talk  ·  Project Summary (English)
+  中文简介见下方  ·  See Chinese section below
+================================================================================
+
+ONE-LINER
+---------
+A lightweight daily paper-reading agent: paste an arXiv URL, read the PDF in
+sync, extract structured SPEC insights, and chat with the paper via RAG — so
+you spend hours less on every paper.
+
+PRODUCT PHILOSOPHY
+------------------
+"If paper can talk."
+
+We treat a research paper not as a static PDF, but as something you can
+dialogue with — ask questions, clarify assumptions, and verify technical
+details in natural language, the same way you would talk to a colleague who
+read the paper carefully.
+
+DESIGN PHILOSOPHY
+-----------------
+Simulate the Code–Agent–Human loop for papers:
+
+  Code  ←→  Agent  ←→  Human
+  (developers use natural language to read, navigate, and edit code
+   with AI agents as intermediaries)
+
+  Paper ←→  Agent  ←→  Human
+  (the agent mediates between the paper's content and the reader,
+   reducing cognitive load and reading time)
+
+Goal: cut at least several hours of manual paper reading per paper, without
+replacing critical human judgment — the human stays in the loop for decisions,
+the agent handles extraction, structuring, and retrieval.
+
+KEY TRAIT: LIGHTWEIGHT
+----------------------
+- Single session, single paper — no database, no account, no persistence
+- Three small services: Python (PDF), Node (LLM/API), Next.js (UI)
+- arXiv-first workflow: one URL in, full reading loop out
+- Bilingual UI (中文 / English); insight and chat follow selected locale
+
+THREE CAPABILITIES
+------------------
+
+1) arXiv URL → PDF download & sync display
+   - Paste https://arxiv.org/abs/... or /pdf/...
+   - Backend downloads PDF, extracts text, chunks for retrieval
+   - Frontend renders PDF in browser (PDF.js) with page sync
+
+2) SPEC mode — structured key-content extraction
+   - PaperInsightSpec v1: a fixed Markdown template
+   - Covers problem, core insight, method, experiments, limitations,
+     takeaways, and glossary
+   - Streamed generation — readable spec in minutes, not hours of notes
+
+3) RAG chat — multi-turn dialogue for technical guarantees
+   - Embedding + retrieval over paper chunks (+ SPEC context)
+   - Ask follow-ups: "What loss function?", "How does this compare to X?"
+   - Ground answers in retrieved excerpts; human verifies edge cases
+
+ARCHITECTURE (HIGH LEVEL)
+-------------------------
+  [Browser]  Next.js web  :3000
+       ↓
+  [Node API] Express      :3001  — session, SPEC, RAG chat, LLM config
+       ↓
+  [Python]   FastAPI      :8001  — PDF ingest, text extract, chunking
+
+Typical flow:
+  Load URL → PDF + chunks in memory → Generate SPEC → Chat with paper
+
+WHO IT'S FOR
+------------
+- Researchers doing daily arXiv reading
+- Engineers evaluating papers for implementation
+- Students who need structured notes + Q&A on a single paper
+
+WHAT IT IS NOT (YET)
+--------------------
+- Not a paper library or reference manager
+- Not multimodal (figures/tables are text-only for now)
+- Not a substitute for reading when the paper is mission-critical —
+  it accelerates the first pass and deep-dive on details
+
+LINKS & MATERIALS
+-----------------
+  Repo:           https://github.com/ajksunkang-aios/PaperAgent
+  Pages (UI):     https://ajksunkang-aios.github.io/PaperAgent/
+  Local (full):   http://localhost:3000
+  Slides (EN):    docs/slides.pptx
+  Slides (中文):  docs/slides.zh-CN.pptx
+
+
+================================================================================
+  如果论文能说话  ·  项目简介（中文）
+  English summary above  ·  英文简介见上方
+================================================================================
+
+一句话
+------
+轻量级每日论文阅读 Agent：粘贴 arXiv URL，同步阅读 PDF，生成 SPEC 结构化
+洞察，并通过 RAG 与论文对话 — 每篇论文可节省数小时阅读时间。
+
+产品理念
+--------
+"If paper can talk."（如果论文能说话）
+
+我们把论文看作可以对话的对象 — 用自然语言提问、澄清假设、核实技术细节，
+就像与一位仔细读过该论文的同事交流一样。
+
+设计理念
+--------
+模拟 Code–Agent–Human，迁移到 Paper–Agent–Human：
+
+  代码  ←→  Agent  ←→  人类
+  （开发者已习惯用自然语言借助 AI Agent 阅读、导航、修改代码）
+
+  论文  ←→  Agent  ←→  人类
+  （Agent 在论文内容与读者之间中介，降低认知负担与阅读耗时）
+
+目标：每篇论文减少至少数小时的手动阅读，但不替代人类的关键判断 — 人始终在环
+做决策，Agent 负责提取、结构化与检索。
+
+关键特性：轻量化
+----------------
+- 单 session、单论文 — 无数据库、无账号、无持久化
+- 三个轻量服务：Python（PDF）、Node（LLM/API）、Next.js（前端）
+- arXiv 优先：一个 URL 完成全流程
+- 双语界面（中文 / English）；洞察与对话随所选语言输出
+
+三大能力
+--------
+
+1) arXiv URL → PDF 下载与同步显示
+   - 粘贴 https://arxiv.org/abs/... 或 /pdf/...
+   - 后端下载 PDF、提取文本、分块供检索
+   - 前端 PDF.js 渲染，页码同步
+
+2) SPEC 模式 — 论文关键内容结构化提取
+   - PaperInsightSpec v1：固定 Markdown 模板
+   - 覆盖问题、核心观点、方法、实验、局限、启发、术语速查
+   - 流式生成 — 数分钟得到可读 spec，而非数小时手写笔记
+
+3) RAG 对话 — 多轮问答核实技术细节
+   - 对论文 chunk 做 Embedding + 检索（叠加 SPEC 上下文）
+   - 可追问：「损失函数是什么？」「与 baseline X 相比如何？」
+   - 回答基于检索片段；人类可进一步核实边界情况
+
+架构（概览）
+------------
+  [浏览器]  Next.js 前端  :3000
+       ↓
+  [Node]    Express API   :3001  — session、SPEC、RAG 对话、模型配置
+       ↓
+  [Python]  FastAPI       :8001  — PDF  ingest、文本提取、分块
+
+典型流程：
+  加载 URL → 内存中 PDF + 分块 → 生成 SPEC → 与论文对话
+
+适用人群
+--------
+- 每日刷 arXiv 的研究者
+- 评估论文是否值得实现的工程师
+- 需要结构化笔记 + 单篇 Q&A 的学生
+
+目前不是什么
+------------
+- 不是论文库或文献管理工具
+- 暂不支持多模态（图表仍以文本为主）
+- 不能替代 mission-critical 场景下的精读 —
+  它加速首轮通读与细节深挖
+
+链接与材料
+----------
+  仓库：          https://github.com/ajksunkang-aios/PaperAgent
+  在线 UI：       https://ajksunkang-aios.github.io/PaperAgent/
+  本地完整栈：    http://localhost:3000
+  幻灯片（英文）：docs/slides.pptx
+  幻灯片（中文）：docs/slides.zh-CN.pptx
+
+================================================================================
