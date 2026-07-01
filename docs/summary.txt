@@ -89,8 +89,12 @@ LINKS & MATERIALS
   Repo:           https://github.com/ajksunkang-aios/PaperAgent
   Pages (UI):     https://ajksunkang-aios.github.io/PaperAgent/
   Local (full):   http://localhost:3000
-  Slides (EN):    docs/slides.pptx
-  Slides (中文):  docs/slides.zh-CN.pptx
+
+  Slides (EN):    docs/slides.pdf (recommended on Windows) · docs/slides.pptx
+  Slides (中文):  docs/slides.zh-CN.pdf (Windows 推荐) · docs/slides.zh-CN.pptx
+  Architecture:   docs/assets/architecture-en.png · architecture-zh.png (embedded in slides)
+
+  Regenerate all: cd docs && npm install && npm run build
 
 
 ================================================================================
@@ -177,7 +181,11 @@ LINKS & MATERIALS
   仓库：          https://github.com/ajksunkang-aios/PaperAgent
   在线 UI：       https://ajksunkang-aios.github.io/PaperAgent/
   本地完整栈：    http://localhost:3000
-  幻灯片（英文）：docs/slides.pptx
-  幻灯片（中文）：docs/slides.zh-CN.pptx
+
+  幻灯片（英文）：docs/slides.pdf（Windows 推荐）· docs/slides.pptx
+  幻灯片（中文）：docs/slides.zh-CN.pdf（Windows 推荐）· docs/slides.zh-CN.pptx
+  架构图：        docs/assets/architecture-en.png · architecture-zh.png（已嵌入幻灯片）
+
+  重新生成全部：  cd docs && npm install && npm run build
 
 ================================================================================

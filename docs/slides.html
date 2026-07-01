@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>If Papers Could Talk — Slides</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&family=Noto+Sans+SC:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --navy: #1E3A5F;
+      --blue: #2563EB;
+      --gray: #64748B;
+      --bg: #F8FAFC;
+      --white: #FFFFFF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #0f172a; }
+    body {
+      font-family: "Noto Sans", Arial, Helvetica, sans-serif;
+    }
+    body.lang-zh {
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC Local", "Noto Sans SC", SimHei, sans-serif;
+    }
+    #deck { height: 100%; position: relative; }
+    .slide {
+      display: none;
+      width: 100%; height: 100%;
+      padding: 3rem 4rem 4rem;
+      overflow: auto;
+      animation: fade 0.25s ease;
+    }
+    .slide.active { display: flex; flex-direction: column; }
+    @keyframes fade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .title-slide {
+      background: var(--navy); color: var(--white);
+      justify-content: center;
+    }
+    .title-slide h1 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 700; margin-bottom: 0.5rem; }
+    .title-slide h2 { font-size: clamp(1.1rem, 2.5vw, 1.6rem); color: #93c5fd; font-weight: 400; margin-bottom: 1.5rem; }
+    .title-slide p { font-size: 1rem; color: #cbd5e1; line-height: 1.6; max-width: 48rem; }
+    .content-slide { background: var(--bg); color: #334155; }
+    .content-slide h2 { font-size: clamp(1.6rem, 3vw, 2rem); color: var(--navy); font-weight: 700; margin-bottom: 0.75rem; }
+    .content-slide h3 { font-size: 1rem; color: var(--blue); font-weight: 600; margin-bottom: 0.75rem; }
+    .content-slide blockquote {
+      font-size: 1.25rem; color: var(--blue); font-style: italic;
+      border-left: 4px solid var(--blue); padding-left: 1rem; margin-bottom: 1rem;
+    }
+    .content-slide ul { font-size: 1.05rem; line-height: 1.55; padding-left: 1.5rem; margin-bottom: 1rem; }
+    .content-slide li { margin-bottom: 0.45rem; }
+    .content-slide pre {
+      font-family: "Courier New", Consolas, monospace;
+      font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 1rem; margin-top: 0.5rem;
+    }
+    .content-slide .diagram {
+      display: block; width: 100%; max-height: min(52vh, 420px);
+      object-fit: contain; margin-top: 0.5rem; border-radius: 8px;
+    }
+    .content-slide table {
+      width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.95rem;
+    }
+    .content-slide td { border: 1px solid #cbd5e1; padding: 0.55rem 0.75rem; }
+    .content-slide tr.head td { background: var(--blue); color: var(--white); font-weight: 700; }
+    .content-slide tr:not(.head):nth-child(even) td { background: #e2e8f0; }
+    .content-slide .footer {
+      margin-top: auto; padding-top: 1rem;
+      font-size: 0.95rem; font-weight: 700; color: var(--gray);
+    }
+    #toolbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.5rem 1rem;
+      background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      color: #e2e8f0; font-size: 0.875rem;
+    }
+    #toolbar .left, #toolbar .right { display: flex; align-items: center; gap: 0.75rem; }
+    #toolbar button {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+      color: #e2e8f0; border-radius: 6px; padding: 0.35rem 0.75rem;
+      cursor: pointer; font: inherit;
+    }
+    #toolbar button:hover { background: rgba(255,255,255,0.14); }
+    #toolbar button.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+    #toolbar button:disabled { opacity: 0.35; cursor: not-allowed; }
+    #counter { min-width: 4rem; text-align: center; font-variant-numeric: tabular-nums; }
+    .hint { opacity: 0.65; font-size: 0.8rem; }
+    @media (max-width: 768px) {
+      .slide { padding: 3.5rem 1.25rem 2rem; }
+      .hint { display: none; }
+    }
+  </style>
+</head>
+<body class="lang-en">
+  <div id="toolbar">
+    <div class="left">
+      <span id="brand">If Papers Could Talk</span>
+      <div>
+        <button type="button" id="lang-en" class="active">English</button>
+        <button type="button" id="lang-zh">中文</button>
+      </div>
+    </div>
+    <div class="right">
+      <span class="hint" id="hint">← → or Space</span>
+      <button type="button" id="prev">Prev</button>
+      <span id="counter">1 / 14</span>
+      <button type="button" id="next">Next</button>
+    </div>
+  </div>
+  <div id="deck">
+    <div id="slides-en"><section class="slide title-slide" data-locale="en">
+      <h1>If Papers Could Talk</h1>
+      <h2>如果论文能说话</h2>
+      <p>Daily arXiv reading — when the paper can answer back</p><p>Paper–Agent–Human · Lightweight · SPEC + RAG</p>
+    </section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Product Philosophy</h2><blockquote>&quot;If paper can talk.&quot;</blockquote><ul><li>A paper is not only a PDF — it can respond to your questions</li><li>Natural language replaces hours of passive reading</li><li>You stay in control; the agent does the heavy lifting</li></ul></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>The Problem</h2><table><tbody><tr class="head"><td>Today</td><td>Pain</td></tr><tr class=""><td>Daily arXiv flood</td><td>Too many papers, too little time</td></tr><tr class=""><td>PDF-only workflow</td><td>Scroll, highlight, forget structure</td></tr><tr class=""><td>Deep technical check</td><td>Re-read sections to verify one detail</td></tr></tbody></table><p class="footer">Typical cost: several hours per paper for a serious first pass.</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Design Idea</h2><h3>Code–Agent–Human → Paper–Agent–Human</h3><pre>Developer  ←→  AI Agent  ←→  Codebase
+(natural language to read &amp; edit code)
+
+Researcher ←→  AI Agent  ←→  Paper
+(natural language to read &amp; interrogate a paper)</pre><p class="footer">Same interaction pattern — new domain: research papers.</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>What We Build</h2><ul><li>Load — arXiv URL → PDF + text</li><li>SPEC — structured insight extraction</li><li>Chat — RAG Q&amp;A on technical details</li></ul><p class="footer">No database · No account · One session, one paper</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Architecture</h2><img class="diagram" src="assets/architecture-en.png" alt="architecture diagram"/></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Feature 1 · arXiv URL → PDF</h2><ul><li>Input: https://arxiv.org/abs/1706.03762</li><li>Download PDF from arXiv</li><li>Extract full text (pypdf) · Chunk for retrieval</li><li>Render PDF in browser with page sync</li></ul><p class="footer">One URL. Full paper in the session.</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Feature 2 · SPEC Mode</h2><h3>PaperInsightSpec v1 — fixed Markdown template</h3><table><tbody><tr class="head"><td>Section</td><td>Purpose</td></tr><tr class=""><td>Problem &amp; motivation</td><td>Why this paper exists</td></tr><tr class=""><td>Core insights</td><td>Top 3 innovations</td></tr><tr class=""><td>Method overview</td><td>How it works</td></tr><tr class=""><td>Experiments</td><td>Evidence ✅ / ⚠️ / ❌</td></tr><tr class=""><td>Limitations &amp; takeaways</td><td>Honest read</td></tr><tr class=""><td>Glossary</td><td>Terms at a glance</td></tr></tbody></table><p class="footer">Structured notes in minutes, not hours.</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Feature 3 · RAG Chat</h2><ul><li>Multi-turn dialogue grounded in the paper</li><li>Embedding + retrieval over chunks</li><li>SPEC insight as extra context</li><li>Ask: &quot;What's the loss?&quot; · &quot;Compare to baseline X&quot;</li></ul><p class="footer">Guarantee technical details without re-scanning every page.</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>End-to-End Workflow</h2><pre>Paste arXiv URL
+      ↓
+Read PDF (synced)
+      ↓
+Generate SPEC insight  →  structured Markdown
+      ↓
+Chat with paper        →  verify details, follow-ups
+      ↓
+Human judgment         →  implement / cite / skip</pre><p class="footer">Goal: save hours per paper on the first pass.</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Lightweight by Design</h2><table><tbody><tr class="head"><td>Choice</td><td>Why</td></tr><tr class=""><td>In-memory session</td><td>No ops, no DB</td></tr><tr class=""><td>arXiv-first</td><td>One canonical input</td></tr><tr class=""><td>Chat for SPEC</td><td>No embedding on insight step</td></tr><tr class=""><td>Embedding for chat only</td><td>Cheaper, focused RAG</td></tr><tr class=""><td>中文 / English</td><td>Same tool, two locales</td></tr></tbody></table></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Demo Snapshot</h2><ul><li>arXiv URL bar + load</li><li>Left: PDF reader</li><li>Right: SPEC panel + Chat panel</li><li>Model settings (OpenAI / Anthropic / Zhipu GLM)</li></ul><p class="footer">https://ajksunkang-aios.github.io/PaperAgent/</p></section>
+<section class="slide content-slide" data-locale="en">
+    <h2>Summary</h2><table><tbody><tr class="head"><td></td><td></td></tr><tr class=""><td>Philosophy</td><td>If paper can talk</td></tr><tr class=""><td>Pattern</td><td>Paper–Agent–Human</td></tr><tr class=""><td>Trait</td><td>Lightweight</td></tr><tr class=""><td>①</td><td>arXiv → PDF</td></tr><tr class=""><td>②</td><td>SPEC extraction</td></tr><tr class=""><td>③</td><td>RAG chat</td></tr></tbody></table><p class="footer">Less reading load. More understanding.</p></section>
+<section class="slide title-slide" data-locale="en">
+      <h1>Thank you</h1>
+      <h2>If Papers Could Talk</h2>
+      <p>GitHub: ajksunkang-aios/PaperAgent</p><p>Questions welcome — ask the paper.</p>
+    </section></div>
+    <div id="slides-zh" hidden><section class="slide title-slide" data-locale="zh">
+      <h1>如果论文能说话</h1>
+      <h2>If Papers Could Talk</h2>
+      <p>每日 arXiv 论文阅读 — 让论文能回答你的问题</p><p>论文–Agent–人类 · 轻量化 · SPEC + RAG</p>
+    </section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>产品理念</h2><blockquote>&quot;If paper can talk.&quot;（如果论文能说话）</blockquote><ul><li>论文不只是 PDF — 它可以用自然语言回应你的提问</li><li>用对话替代数小时的被动通读</li><li>人始终在环；Agent 负责提取、结构化与检索</li></ul></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>痛点</h2><table><tbody><tr class="head"><td>现状</td><td>负担</td></tr><tr class=""><td>每日 arXiv 论文洪流</td><td>论文太多，时间太少</td></tr><tr class=""><td>纯 PDF 阅读</td><td>滚动、高亮，难以形成结构化笔记</td></tr><tr class=""><td>核实技术细节</td><td>为确认一个点反复翻页重读</td></tr></tbody></table><p class="footer">认真读一篇论文的首轮成本：通常至少数小时。</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>设计理念</h2><h3>Code–Agent–Human → Paper–Agent–Human</h3><pre>开发者  ←→  AI Agent  ←→  代码库
+（用自然语言阅读、导航、修改代码）
+
+研究者  ←→  AI Agent  ←→  论文
+（用自然语言阅读、追问、核实论文内容）</pre><p class="footer">同一交互范式 — 新领域：科研论文。</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>我们做什么</h2><ul><li>加载 — arXiv URL → PDF + 全文分块</li><li>SPEC — 结构化关键内容提取</li><li>对话 — RAG 多轮问答，核实技术细节</li></ul><p class="footer">无数据库 · 无账号 · 单 session 单论文</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>系统架构</h2><img class="diagram" src="assets/architecture-zh.png" alt="architecture diagram"/></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>能力 1 · arXiv URL → PDF</h2><ul><li>输入：https://arxiv.org/abs/1706.03762</li><li>从 arXiv 下载 PDF</li><li>pypdf 提取全文 · 分块供检索</li><li>浏览器 PDF.js 渲染，页码同步</li></ul><p class="footer">一个 URL，整篇论文进入 session。</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>能力 2 · SPEC 模式</h2><h3>PaperInsightSpec v1 — 固定 Markdown 模板</h3><table><tbody><tr class="head"><td>章节</td><td>作用</td></tr><tr class=""><td>问题与动机</td><td>论文要解决什么</td></tr><tr class=""><td>核心观点</td><td>最多 3 条关键创新</td></tr><tr class=""><td>方法概要</td><td>整体思路与组件</td></tr><tr class=""><td>实验与结论</td><td>证据 ✅ / ⚠️ / ❌</td></tr><tr class=""><td>局限与启发</td><td>诚实评价与可跟进方向</td></tr><tr class=""><td>术语速查</td><td>关键术语一览</td></tr></tbody></table><p class="footer">数分钟生成结构化笔记，而非数小时手写。</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>能力 3 · RAG 对话</h2><ul><li>基于论文片段的多轮 grounded 对话</li><li>Embedding + 检索相关 chunk</li><li>SPEC 洞察作为额外上下文</li><li>可问：「损失函数是什么？」「与 baseline X 有何区别？」</li></ul><p class="footer">无需逐页重读，即可核实技术细节。</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>端到端工作流</h2><pre>粘贴 arXiv URL
+      ↓
+同步阅读 PDF
+      ↓
+生成 SPEC 洞察  →  结构化 Markdown
+      ↓
+与论文对话      →  追问、核实细节
+      ↓
+人类判断        →  实现 / 引用 / 跳过</pre><p class="footer">目标：首轮阅读每篇论文节省数小时。</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>轻量化设计</h2><table><tbody><tr class="head"><td>选择</td><td>原因</td></tr><tr class=""><td>内存 session</td><td>零运维、无数据库</td></tr><tr class=""><td>arXiv 优先</td><td>单一标准输入</td></tr><tr class=""><td>SPEC 用 Chat</td><td>洞察生成不用 embedding</td></tr><tr class=""><td>对话才用 Embedding</td><td>更省、RAG 更聚焦</td></tr><tr class=""><td>中文 / English</td><td>同一工具，双语界面与输出</td></tr></tbody></table></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>界面一览</h2><ul><li>顶部：arXiv URL 输入与加载</li><li>左侧：PDF 阅读器</li><li>右侧：SPEC 洞察 + 对话面板</li><li>模型配置（OpenAI / Anthropic / 智谱 GLM）</li></ul><p class="footer">https://ajksunkang-aios.github.io/PaperAgent/</p></section>
+<section class="slide content-slide" data-locale="zh">
+    <h2>总结</h2><table><tbody><tr class="head"><td></td><td></td></tr><tr class=""><td>理念</td><td>If paper can talk</td></tr><tr class=""><td>范式</td><td>论文–Agent–人类</td></tr><tr class=""><td>特性</td><td>轻量化</td></tr><tr class=""><td>①</td><td>arXiv → PDF</td></tr><tr class=""><td>②</td><td>SPEC 提取</td></tr><tr class=""><td>③</td><td>RAG 对话</td></tr></tbody></table><p class="footer">更少阅读负担，更多理解。</p></section>
+<section class="slide title-slide" data-locale="zh">
+      <h1>谢谢</h1>
+      <h2>如果论文能说话</h2>
+      <p>GitHub: ajksunkang-aios/PaperAgent</p><p>欢迎提问 — 去问论文吧。</p>
+    </section></div>
+  </div>
+  <script>
+    const UI = {
+      en: { brand: "If Papers Could Talk", prev: "Prev", next: "Next", hint: "← → or Space", title: "If Papers Could Talk — Slides" },
+      zh: { brand: "如果论文能说话", prev: "上一页", next: "下一页", hint: "← → 或空格", title: "如果论文能说话 — 幻灯片" },
+    };
+
+    function detectLocale() {
+      const q = new URLSearchParams(location.search).get("lang");
+      if (q === "zh" || q === "en") return q;
+      const saved = localStorage.getItem("slides-locale");
+      if (saved === "zh" || saved === "en") return saved;
+      const nav = navigator.language || "";
+      return nav.startsWith("zh") ? "zh" : "en";
+    }
+
+    let locale = detectLocale();
+    let index = 0;
+
+    const body = document.body;
+    const root = document.documentElement;
+    const brand = document.getElementById("brand");
+    const hint = document.getElementById("hint");
+    const enBtn = document.getElementById("lang-en");
+    const zhBtn = document.getElementById("lang-zh");
+    const prevBtn = document.getElementById("prev");
+    const nextBtn = document.getElementById("next");
+    const counter = document.getElementById("counter");
+    const enWrap = document.getElementById("slides-en");
+    const zhWrap = document.getElementById("slides-zh");
+
+    function slides() {
+      return locale === "zh"
+        ? [...zhWrap.querySelectorAll(".slide")]
+        : [...enWrap.querySelectorAll(".slide")];
+    }
+
+    function applyLocale() {
+      const ui = UI[locale];
+      body.classList.toggle("lang-zh", locale === "zh");
+      body.classList.toggle("lang-en", locale !== "zh");
+      root.lang = locale === "zh" ? "zh-CN" : "en";
+      document.title = ui.title;
+      brand.textContent = ui.brand;
+      hint.textContent = ui.hint;
+      prevBtn.textContent = ui.prev;
+      nextBtn.textContent = ui.next;
+      enBtn.classList.toggle("active", locale === "en");
+      zhBtn.classList.toggle("active", locale === "zh");
+      enWrap.hidden = locale !== "en";
+      zhWrap.hidden = locale !== "zh";
+      localStorage.setItem("slides-locale", locale);
+      index = Math.min(index, slides().length - 1);
+      render();
+    }
+
+    function render() {
+      const list = slides();
+      list.forEach((el, i) => el.classList.toggle("active", i === index));
+      counter.textContent = (index + 1) + " / " + list.length;
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === list.length - 1;
+    }
+
+    function go(delta) {
+      const list = slides();
+      index = Math.max(0, Math.min(list.length - 1, index + delta));
+      render();
+    }
+
+    enBtn.addEventListener("click", () => { locale = "en"; applyLocale(); });
+    zhBtn.addEventListener("click", () => { locale = "zh"; applyLocale(); });
+    prevBtn.addEventListener("click", () => go(-1));
+    nextBtn.addEventListener("click", () => go(1));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); go(1); }
+      if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(-1); }
+      if (e.key === "Home") { e.preventDefault(); index = 0; render(); }
+      if (e.key === "End") { e.preventDefault(); index = slides().length - 1; render(); }
+    });
+
+    applyLocale();
+  </script>
+</body>
+</html>
