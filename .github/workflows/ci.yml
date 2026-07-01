@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: python-service/requirements.txt
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            node-service/package-lock.json
+            web/package-lock.json
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+        working-directory: python-service
+
+      - name: Install Node API dependencies
+        run: npm ci
+        working-directory: node-service
+
+      - name: Build Node API
+        run: npm run build
+        working-directory: node-service
+
+      - name: Install Web dependencies
+        run: npm ci
+        working-directory: web
+
+      - name: Build Web (production)
+        run: npm run build
+        working-directory: web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3001
+
+      - name: Build Web (GitHub Pages export)
+        run: npm run build
+        working-directory: web
+        env:
+          GITHUB_PAGES: "true"
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          NEXT_PUBLIC_API_URL: http://localhost:3001
+
+  integration:
+    name: Integration smoke test
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+        working-directory: python-service
+
+      - name: Install Node API dependencies
+        run: npm ci && npm run build
+        working-directory: node-service
+
+      - name: Install Web dependencies
+        run: npm ci && npm run build
+        working-directory: web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3001
+
+      - name: Start Python PDF service
+        run: |
+          uvicorn app.main:app --host 127.0.0.1 --port 8001 &
+          echo $! > /tmp/python.pid
+        working-directory: python-service
+
+      - name: Start Node API
+        run: |
+          PYTHON_PDF_URL=http://127.0.0.1:8001 \
+          LLM_PROTOCOL=openai \
+          OPENAI_API_KEY=ci-placeholder \
+          OPENAI_BASE_URL=http://127.0.0.1:9 \
+          OPENAI_MODEL=ci-model \
+          EMBEDDING_BASE_URL=http://127.0.0.1:9 \
+          EMBEDDING_MODEL=ci-embed \
+          node dist/index.js &
+          echo $! > /tmp/node.pid
+        working-directory: node-service
+
+      - name: Start Web frontend
+        run: |
+          NEXT_PUBLIC_API_URL=http://127.0.0.1:3001 npm run start -- --port 3000 &
+          echo $! > /tmp/web.pid
+        working-directory: web
+
+      - name: Wait for services
+        run: |
+          for url in \
+            http://127.0.0.1:8001/health \
+            http://127.0.0.1:3001/health \
+            http://127.0.0.1:3000; do
+            for i in $(seq 1 30); do
+              if curl -fsS "$url" >/dev/null 2>&1; then
+                echo "ready: $url"
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "timeout: $url"
+                exit 1
+              fi
+              sleep 2
+            done
+          done
+
+      - name: Verify API health
+        run: |
+          curl -fsS http://127.0.0.1:8001/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:3001/health | grep -q '"status":"ok"'
+
+      - name: Verify page content
+        run: |
+          html="$(curl -fsS http://127.0.0.1:3000/)"
+          echo "$html" | grep -q "如果论文能说话"
+          echo "$html" | grep -qi "arxiv"
+          echo "$html" | grep -q "SPEC"
+
+      - name: Stop services
+        if: always()
+        run: |
+          for pidfile in /tmp/python.pid /tmp/node.pid /tmp/web.pid; do
+            if [ -f "$pidfile" ]; then
+              kill "$(cat "$pidfile")" 2>/dev/null || true
+            fi
+          done

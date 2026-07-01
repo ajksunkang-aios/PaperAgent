@@ -1,31 +1,31 @@
-# 如果论文能说话
+# If Papers Could Talk
 
-> [English README](./README.en.md)
+> [中文 README](./README.zh-CN.md)
 
-每日论文阅读工具：输入 arXiv URL，在网页同步阅读 PDF，生成 SPEC Markdown 洞察，并与论文对话。
+Daily paper reading tool: enter an arXiv URL, read the PDF in sync in the browser, generate SPEC Markdown insights, and chat with the paper.
 
-## 架构
+## Architecture
 
-- **web** (Next.js): 前端页面
-- **node-service** (Express): Session、LLM、RAG Chat、SPEC 生成
-- **python-service** (FastAPI + pypdf): arXiv PDF 下载与文本分块
+- **web** (Next.js): frontend UI with Chinese / English locale switch
+- **node-service** (Express): session, LLM, RAG chat, SPEC generation
+- **python-service** (FastAPI + pypdf): arXiv PDF download and text chunking
 
-## 三步功能
+## Three-step workflow
 
-1. **PDF 同步显示**：加载 URL 后，通过 session 在后端缓存 PDF，前端用 PDF.js 渲染
-2. **SPEC Markdown**：按 `PaperInsightSpec v1` 流式生成洞察
-3. **Chat**：Embedding + RAG 检索论文片段，多轮对话
+1. **Synced PDF view**: load a URL, cache PDF on the backend by session, render with PDF.js in the browser
+2. **SPEC Markdown**: stream insights following `PaperInsightSpec v1`
+3. **Chat**: embedding + RAG over paper chunks for multi-turn Q&A
 
-## 语言 / 国际化
+## Language / locale
 
-- 首页右上角 **中文 / English** 切换界面语言
-- **英文模式**：界面、SPEC 洞察、对话回复均为英文
-- **中文模式**：界面与 LLM 输出以中文为主
-- 语言通过 `X-Locale` 请求头传递，并保存在论文 session 中
+- Use the **中文 / English** switch in the top-right of the homepage
+- **English mode**: UI, SPEC insight, and chat replies are in English
+- **Chinese mode**: UI and LLM outputs are primarily in Chinese
+- Locale is sent via `X-Locale` header and stored on the paper session
 
-## 本地启动
+## Local setup
 
-### 1. Python PDF 服务
+### 1. Python PDF service
 
 ```bash
 cd python-service
@@ -40,11 +40,11 @@ uvicorn app.main:app --reload --port 8001
 ```bash
 cd node-service
 npm install
-cp ../.env.example ../.env   # 填入至少一个 LLM API Key
+cp ../.env.example ../.env   # add at least one LLM API key
 npm run dev
 ```
 
-### 3. Web 前端
+### 3. Web frontend
 
 ```bash
 cd web
@@ -52,37 +52,37 @@ npm install
 npm run dev
 ```
 
-打开 http://localhost:3000
+Open http://localhost:3000
 
-## 环境变量
+## Environment variables
 
-复制 `.env.example` 为项目根目录 `.env`：
+Copy `.env.example` to `.env` at the project root:
 
-### 智谱 GLM 官方（推荐，Anthropic 兼容 Chat）
+### Zhipu GLM (recommended — Anthropic-compatible Chat)
 
 ```env
 LLM_PROTOCOL=anthropic
-OPENAI_API_KEY=<智谱 API Key>
+OPENAI_API_KEY=<Zhipu API Key>
 OPENAI_BASE_URL=https://open.bigmodel.cn/api/anthropic
 OPENAI_MODEL=glm-5
 EMBEDDING_BASE_URL=https://open.bigmodel.cn/api/paas/v4
 EMBEDDING_MODEL=embedding-2
 ```
 
-> Chat 走 Anthropic 兼容端点 `/api/anthropic`；Embedding 仍走 OpenAI 兼容 `/api/paas/v4`。
+> Chat uses the Anthropic-compatible endpoint `/api/anthropic`; embedding uses OpenAI-compatible `/api/paas/v4`.
 
-### OpenAI 兼容网关（内部测试）
+### OpenAI-compatible gateway (internal testing)
 
 ```env
 LLM_PROTOCOL=openai
-OPENAI_API_KEY=<内部key>
+OPENAI_API_KEY=<internal key>
 OPENAI_BASE_URL=http://your-internal-gateway:8888/v1
 OPENAI_MODEL=MiniMax-M2.7
 EMBEDDING_BASE_URL=http://your-internal-gateway:8888/v1
 EMBEDDING_MODEL=text-embedding-3-small
 ```
 
-### Anthropic 官方
+### Anthropic official
 
 ```env
 LLM_PROTOCOL=anthropic
@@ -93,37 +93,52 @@ EMBEDDING_BASE_URL=http://your-internal-gateway:8888/v1
 EMBEDDING_MODEL=text-embedding-3-small
 ```
 
-> Anthropic 无原生 Embedding，RAG 需单独配置 `EMBEDDING_BASE_URL` 指向 OpenAI 兼容网关。
+> Anthropic has no native embedding API — configure `EMBEDDING_BASE_URL` to an OpenAI-compatible gateway for RAG.
 
-### Web 页面配置
+### Web UI configuration
 
-首页展开 **「模型配置」** 面板，可直接填写并 **保存到 .env**（写入项目根目录，立即生效，无需重启 Node）。
+Expand **Model settings** on the homepage to edit and **Save to .env** (writes to project root, applied immediately without restarting Node).
 
-| API | 说明 |
-|-----|------|
-| `GET /api/config/llm` | 读取当前配置（Key 脱敏） |
-| `PUT /api/config/llm` | 保存配置到 `.env` |
-| `POST /api/config/llm/test` | 测试 Chat 模型与 Embedding 连通性 |
+| API | Description |
+|-----|-------------|
+| `GET /api/config/llm` | Read current config (key masked) |
+| `PUT /api/config/llm` | Save config to `.env` |
+| `POST /api/config/llm/test` | Test Chat and Embedding connectivity |
 
-## Docker（可选）
+## Docker (optional)
 
 ```bash
 docker compose up --build
 ```
 
-## API 概览
+## CI / Deploy
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/api/paper/load` | 加载 arXiv 论文（body: `{ url, locale? }`） |
-| GET | `/api/paper/pdf` | 获取 PDF（需 session cookie） |
-| GET | `/api/paper/insight` | SSE 流式 SPEC 洞察 |
-| POST | `/api/paper/chat` | SSE 流式对话 |
+GitHub Actions workflows under `.github/workflows/`:
 
-请求头：`X-Session-Id`、`X-Locale`（`zh` | `en`）
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| `ci.yml` | push / PR to `main` | Build Python, Node, Web; run integration smoke test |
+| `deploy.yml` | push to `main` | Deploy static frontend to **GitHub Pages** |
 
-## 说明
+### Enable GitHub Pages
 
-- 无持久化：单 session 单论文，刷新或「新论文」即清空
-- 多模态：暂未实现，Python 侧可后续扩展
-- Step 2/3 需要有效的 LLM API Key
+1. Repo **Settings → Pages → Build and deployment → Source**: select **GitHub Actions**
+2. Push to `main`; after `Deploy` succeeds, open `https://<user>.github.io/PaperAgent/`
+3. Optional: set repository variable **`NEXT_PUBLIC_API_URL`** to your deployed Node API URL so PDF / chat work in production (otherwise the UI loads but API calls target localhost)
+
+## API overview
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/paper/load` | Load arXiv paper (`{ url, locale? }`) |
+| GET | `/api/paper/pdf` | Get PDF (requires session cookie) |
+| GET | `/api/paper/insight` | SSE stream SPEC insight |
+| POST | `/api/paper/chat` | SSE stream chat |
+
+Headers: `X-Session-Id`, `X-Locale` (`zh` | `en`)
+
+## Notes
+
+- No persistence: one session, one paper; refresh or **New paper** clears state
+- Multimodal: not implemented yet; can be extended in the Python service
+- Steps 2 & 3 require a valid LLM API key
