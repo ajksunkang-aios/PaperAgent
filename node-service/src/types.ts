@@ -18,6 +18,7 @@ export interface PaperState {
   title: string;
   authors: string[];
   abstract: string;
+  publishedDate: string | null;
   pageCount: number;
   fullText: string;
   chunks: TextChunk[];

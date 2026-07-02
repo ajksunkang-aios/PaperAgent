@@ -1,5 +1,5 @@
 import { applyEnvToProcess, loadEnvFileIntoProcess, parseEnv, readEnvFile, upsertEnvKeys } from "./envFile.js";
-import { isZhipuAnthropicHost, ZHIPU_EMBEDDING_BASE } from "../llm/url.js";
+import { isZhipuAnthropicHost, normalizeOllamaEmbedBaseUrl, displayEmbeddingBaseUrl, ZHIPU_EMBEDDING_BASE } from "../llm/url.js";
 
 export type LlmProtocol = "openai" | "anthropic";
 
@@ -63,24 +63,28 @@ export function getPublicLlmConfig(): LlmConfigPublic {
     baseUrl: config.baseUrl,
     model: config.model,
     embeddingModel: config.embeddingModel,
-    embeddingBaseUrl: config.embeddingBaseUrl || config.baseUrl,
+    embeddingBaseUrl: displayEmbeddingBaseUrl(config.embeddingBaseUrl || config.baseUrl),
   };
 }
 
 export function resolveLlmConfig(input: Partial<LlmConfig> & { apiKey?: string }): LlmConfig {
   const current = getLlmConfig();
+  const embeddingBaseUrlRaw =
+    input.embeddingBaseUrl?.trim() ||
+    (input.baseUrl && isZhipuAnthropicHost(input.baseUrl.trim()) ? ZHIPU_EMBEDDING_BASE : undefined) ||
+    input.baseUrl?.trim() ||
+    current.embeddingBaseUrl ||
+    (isZhipuAnthropicHost(current.baseUrl) ? ZHIPU_EMBEDDING_BASE : current.baseUrl);
+
   return {
     protocol: input.protocol ?? current.protocol,
     apiKey: input.apiKey !== undefined && input.apiKey !== "" ? input.apiKey : current.apiKey,
     baseUrl: input.baseUrl?.trim() || current.baseUrl,
     model: input.model?.trim() || current.model,
     embeddingModel: input.embeddingModel?.trim() || current.embeddingModel,
-    embeddingBaseUrl:
-      input.embeddingBaseUrl?.trim() ||
-      (input.baseUrl && isZhipuAnthropicHost(input.baseUrl.trim()) ? ZHIPU_EMBEDDING_BASE : undefined) ||
-      input.baseUrl?.trim() ||
-      current.embeddingBaseUrl ||
-      (isZhipuAnthropicHost(current.baseUrl) ? ZHIPU_EMBEDDING_BASE : current.baseUrl),
+    embeddingBaseUrl: displayEmbeddingBaseUrl(
+      normalizeOllamaEmbedBaseUrl(embeddingBaseUrlRaw),
+    ),
   };
 }
 
@@ -115,7 +119,7 @@ function mask(value: string): string {
   return `${value.slice(0, 4)}...${value.slice(-4)}`;
 }
 
-export type ConfigPresetId = "openai" | "anthropic" | "zhipu";
+export type ConfigPresetId = "openai" | "anthropic" | "zhipu" | "ollama";
 
 export function getEnvPresets(): Record<LlmProtocol, Partial<LlmConfig>> {
   return {
@@ -145,6 +149,13 @@ export function getAllPresets(): Record<ConfigPresetId, Partial<LlmConfig>> {
       model: "glm-5",
       embeddingModel: "embedding-2",
       embeddingBaseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    },
+    ollama: {
+      protocol: "openai",
+      baseUrl: "http://localhost:8888/v1",
+      model: "MiniMax-M2.7",
+      embeddingModel: "qwen3-embedding",
+      embeddingBaseUrl: "http://localhost:11434",
     },
   };
 }

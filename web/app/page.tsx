@@ -7,7 +7,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { LlmSettingsPanel } from "@/components/LlmSettingsPanel";
 import { PdfViewer } from "@/components/PdfViewer";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
-import { consumeSse, loadPaper, resetPaper, type PaperMeta } from "@/lib/api";
+import { consumeSse, downloadPaperNotes, loadPaper, resetPaper, type PaperMeta } from "@/lib/api";
 
 export default function HomePage() {
   const { locale, t } = useLocale();
@@ -21,6 +21,11 @@ export default function HomePage() {
   const [insightError, setInsightError] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [chatLoading, setChatLoading] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
+  const canExport =
+    Boolean(insight.trim()) || chatMessages.some((m) => m.content.trim());
 
   async function handleLoad() {
     setLoadingPaper(true);
@@ -29,6 +34,7 @@ export default function HomePage() {
     setInsightError(null);
     setChatMessages([]);
     setPdfPage(1);
+    setExportMessage(null);
 
     try {
       const meta = await loadPaper(url, locale);
@@ -49,6 +55,7 @@ export default function HomePage() {
     setChatMessages([]);
     setPdfPage(1);
     setError(null);
+    setExportMessage(null);
   }
 
   async function handleGenerateInsight() {
@@ -71,29 +78,54 @@ export default function HomePage() {
     }
   }
 
+  async function handleExportNotes() {
+    if (!paper || !canExport) return;
+    setExportLoading(true);
+    setExportMessage(null);
+    setError(null);
+
+    try {
+      const filename = await downloadPaperNotes({
+        insight: insight.trim() || undefined,
+        chatMessages: chatMessages.filter((m) => m.content.trim()),
+      });
+      setExportMessage(`${t.export.saved} (${filename})`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t.export.failed;
+      setError(message);
+    } finally {
+      setExportLoading(false);
+    }
+  }
+
   async function handleSendChat(message: string) {
     if (!paper) return;
     setChatLoading(true);
-    setChatMessages((prev) => [...prev, { role: "user", content: message }]);
-    setChatMessages((prev) => [...prev, { role: "assistant", content: "" }]);
     setError(null);
+    setChatMessages((prev) => [
+      ...prev,
+      { role: "user", content: message },
+      { role: "assistant", content: "" },
+    ]);
 
     try {
       await consumeSse("/api/paper/chat", {
         method: "POST",
         body: { message },
-        onDelta: (delta) => {
+        onComplete: (content) => {
           setChatMessages((prev) => {
             const next = [...prev];
-            const last = next[next.length - 1];
-            if (last?.role === "assistant") last.content += delta;
+            const lastIdx = next.length - 1;
+            if (next[lastIdx]?.role === "assistant") {
+              next[lastIdx] = { role: "assistant", content };
+            }
             return next;
           });
         },
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : t.chat.failed);
-      setChatMessages((prev) => prev.slice(0, -1));
+      setChatMessages((prev) => prev.slice(0, -2));
     } finally {
       setChatLoading(false);
     }
@@ -125,7 +157,7 @@ export default function HomePage() {
               />
             </label>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={handleLoad}
@@ -133,6 +165,15 @@ export default function HomePage() {
                 className="rounded-xl bg-[var(--accent)] px-5 py-3 font-medium text-[#0f172a] disabled:opacity-50"
               >
                 {loadingPaper ? t.paper.loading : t.paper.load}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportNotes}
+                disabled={!paper || !canExport || exportLoading || insightLoading || chatLoading}
+                title={!canExport ? t.export.nothing : undefined}
+                className="rounded-xl border border-[var(--accent)] px-5 py-3 text-[#dbeafe] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+              >
+                {exportLoading ? t.export.saving : t.export.save}
               </button>
               <button
                 type="button"
@@ -155,6 +196,7 @@ export default function HomePage() {
             </div>
           ) : null}
 
+          {exportMessage ? <div className="mt-3 text-sm text-emerald-300">{exportMessage}</div> : null}
           {error ? <div className="mt-3 text-sm text-red-300">{error}</div> : null}
         </section>
 

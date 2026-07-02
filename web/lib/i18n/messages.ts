@@ -56,6 +56,13 @@ export const messages = {
       send: "发送",
       failed: "对话失败",
     },
+    export: {
+      save: "保存笔记",
+      saving: "保存中...",
+      saved: "已下载 Markdown 笔记",
+      failed: "保存失败",
+      nothing: "请先生成 SPEC 洞察或进行对话后再保存",
+    },
     settings: {
       title: "模型配置",
       openai: "OpenAI 兼容",
@@ -149,6 +156,13 @@ export const messages = {
       placeholderDisabled: "Load a paper first",
       send: "Send",
       failed: "Chat failed",
+    },
+    export: {
+      save: "Save notes",
+      saving: "Saving...",
+      saved: "Markdown notes downloaded",
+      failed: "Save failed",
+      nothing: "Generate SPEC insight or chat before saving",
     },
     settings: {
       title: "Model settings",

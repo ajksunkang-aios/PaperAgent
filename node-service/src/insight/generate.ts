@@ -31,6 +31,7 @@ export async function generateInsightMarkdown(
     authors: string[];
     abstract: string;
     arxivId: string;
+    publishedDate: string | null;
     fullText: string;
   },
 ): Promise<string> {

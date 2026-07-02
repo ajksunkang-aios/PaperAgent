@@ -6,6 +6,7 @@ import { localeFromRequest, type AppLocale } from "../i18n/locale.js";
 import { getProvider } from "../llm/provider.js";
 import { createSession, deleteSession, getSession, updateSession } from "../session/store.js";
 import { fetchArxivMetadata, parseArxivUrl } from "../utils/arxiv.js";
+import { composePaperNotes, exportFilename, hasExportableContent } from "../export/composeNotes.js";
 
 const SESSION_COOKIE = "paper_session";
 
@@ -42,6 +43,7 @@ export async function loadPaper(req: Request, res: Response): Promise<void> {
       title: metadata.title,
       authors: metadata.authors,
       abstract: metadata.abstract,
+      publishedDate: metadata.publishedDate,
       pageCount: pdfData.pageCount,
       fullText: pdfData.fullText,
       chunks: pdfData.chunks,
@@ -59,6 +61,7 @@ export async function loadPaper(req: Request, res: Response): Promise<void> {
       title: metadata.title,
       authors: metadata.authors,
       abstract: metadata.abstract,
+      publishedDate: metadata.publishedDate,
       pageCount: pdfData.pageCount,
       chunkCount: pdfData.chunks.length,
       protocol: provider.protocol,
@@ -86,6 +89,7 @@ export function getPaperMeta(req: Request, res: Response): void {
     title: paper.title,
     authors: paper.authors,
     abstract: paper.abstract,
+    publishedDate: paper.publishedDate,
     pageCount: paper.pageCount,
     chunkCount: paper.chunks.length,
     protocol: paper.protocol,
@@ -183,6 +187,7 @@ export async function streamInsight(req: Request, res: Response): Promise<void> 
       authors: paper.authors,
       abstract: paper.abstract,
       arxivId: paper.arxivId,
+      publishedDate: paper.publishedDate,
       fullText: paper.fullText,
     });
 
@@ -208,4 +213,46 @@ export function resetPaper(req: Request, res: Response): void {
   if (sessionId) deleteSession(sessionId);
   res.clearCookie(SESSION_COOKIE);
   res.json({ ok: true });
+}
+
+export function exportPaperNotes(req: Request, res: Response): void {
+  const sessionId = getSessionId(req);
+  if (!sessionId) {
+    res.status(404).json({ error: "No active session" });
+    return;
+  }
+  const paper = getSession(sessionId);
+  if (!paper) {
+    res.status(404).json({ error: "Session expired" });
+    return;
+  }
+
+  const body = (req.body ?? {}) as {
+    insight?: string;
+    chatMessages?: Array<{ role: "user" | "assistant"; content: string }>;
+  };
+
+  const locale = localeFromRequest(req.headers as Record<string, unknown>, { locale: paper.locale });
+  const insightMarkdown = body.insight?.trim() || paper.insight?.markdown || null;
+  const chatMessages =
+    body.chatMessages?.filter((m) => m.role === "user" || m.role === "assistant") ?? paper.chatMessages;
+
+  if (!hasExportableContent(insightMarkdown, chatMessages)) {
+    res.status(400).json({
+      error: locale === "en" ? "Nothing to export — generate SPEC insight or chat first" : "暂无可导出内容，请先生成 SPEC 洞察或进行对话",
+    });
+    return;
+  }
+
+  const markdown = composePaperNotes({
+    paper,
+    locale,
+    insightMarkdown,
+    chatMessages,
+  });
+  const filename = exportFilename(paper.arxivId);
+
+  res.setHeader("Content-Type", "text/markdown; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.send(markdown);
 }

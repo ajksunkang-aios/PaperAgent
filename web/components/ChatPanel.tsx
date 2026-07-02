@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 
 interface ChatMessage {
@@ -50,7 +52,13 @@ export function ChatPanel({ messages, loading, canChat, onSend }: ChatPanelProps
               <div className="mb-1 text-xs uppercase tracking-wide text-[var(--muted)]">
                 {msg.role === "user" ? t.chat.you : t.chat.paper}
               </div>
-              <div className="whitespace-pre-wrap">{msg.content}</div>
+              {msg.role === "assistant" ? (
+                <div className="prose max-w-none text-sm">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content || " "}</ReactMarkdown>
+                </div>
+              ) : (
+                <div className="whitespace-pre-wrap">{msg.content}</div>
+              )}
             </div>
           ))
         )}

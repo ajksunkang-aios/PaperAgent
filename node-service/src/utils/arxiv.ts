@@ -18,6 +18,13 @@ export interface ArxivMetadata {
   authors: string[];
   abstract: string;
   pdfUrl: string;
+  publishedDate: string | null;
+}
+
+function formatPublishedDate(iso: string | undefined): string | null {
+  if (!iso) return null;
+  const day = iso.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
 }
 
 export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata> {
@@ -33,6 +40,7 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata
   const title = decodeXml(entry.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? "Untitled");
   const abstract = decodeXml(entry.match(/<summary>([\s\S]*?)<\/summary>/)?.[1] ?? "");
   const authors = [...entry.matchAll(/<name>([\s\S]*?)<\/name>/g)].map((m) => decodeXml(m[1].trim()));
+  const publishedRaw = entry.match(/<published>([\s\S]*?)<\/published>/)?.[1];
 
   return {
     arxivId,
@@ -40,6 +48,7 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata
     authors,
     abstract,
     pdfUrl: `https://arxiv.org/pdf/${arxivId}.pdf`,
+    publishedDate: formatPublishedDate(publishedRaw),
   };
 }
 

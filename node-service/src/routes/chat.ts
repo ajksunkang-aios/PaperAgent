@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { buildChatSystemPrompt, buildChatUserContext } from "../insight/spec-v1.js";
 import { localeFromRequest } from "../i18n/locale.js";
+import { dedupeChatOutput } from "../llm/dedupeChatOutput.js";
 import { getProvider } from "../llm/provider.js";
 import { formatChunksForPrompt, retrieveTopChunks } from "../rag/retrieve.js";
 import { getSession, updateSession } from "../session/store.js";
@@ -61,11 +62,13 @@ export async function streamChat(req: Request, res: Response): Promise<void> {
       },
     ];
 
-    let answer = "";
-    for await (const delta of provider.chatStream(messages)) {
-      answer += delta;
-      res.write(`data: ${JSON.stringify({ type: "delta", content: delta })}\n\n`);
+    const raw = await provider.chatComplete(messages);
+    const answer = dedupeChatOutput(raw);
+    if (!answer) {
+      throw new Error(locale === "en" ? "Chat returned empty content" : "对话返回内容为空");
     }
+
+    res.write(`data: ${JSON.stringify({ type: "complete", content: answer })}\n\n`);
 
     paper.chatMessages.push({ role: "user", content: message });
     paper.chatMessages.push({ role: "assistant", content: answer });

@@ -25,7 +25,7 @@ export interface LlmConfigPublic {
   embeddingBaseUrl: string;
 }
 
-export type ConfigPresetId = "openai" | "anthropic" | "zhipu";
+export type ConfigPresetId = "openai" | "anthropic" | "zhipu" | "ollama";
 
 export interface LlmConfigPresets {
   openai: Partial<LlmConfigPublic>;
@@ -34,6 +34,7 @@ export interface LlmConfigPresets {
 
 export interface AllLlmConfigPresets extends LlmConfigPresets {
   zhipu: Partial<LlmConfigPublic>;
+  ollama: Partial<LlmConfigPublic>;
 }
 
 export interface ConnectivityProbe {
@@ -125,6 +126,39 @@ export async function resetPaper(): Promise<void> {
   setActiveSessionId(null);
 }
 
+function parseContentDispositionFilename(header: string | null): string | null {
+  if (!header) return null;
+  const utf8 = header.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8?.[1]) return decodeURIComponent(utf8[1]);
+  const plain = header.match(/filename="([^"]+)"/i);
+  return plain?.[1] ?? null;
+}
+
+export async function downloadPaperNotes(input: {
+  insight?: string;
+  chatMessages: Array<{ role: "user" | "assistant"; content: string }>;
+}): Promise<string> {
+  const response = await fetch(`${API_URL}/api/paper/export`, {
+    method: "POST",
+    headers: buildHeaders({ "Content-Type": "application/json" }),
+    credentials: "include",
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error(await parseError(response));
+
+  const markdown = await response.text();
+  const filename =
+    parseContentDispositionFilename(response.headers.get("Content-Disposition")) ?? "paper-notes.md";
+  const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+  return filename;
+}
+
 export async function fetchLlmConfig(): Promise<{
   config: LlmConfigPublic;
   presets: LlmConfigPresets;
@@ -186,15 +220,38 @@ function parseSseEvent(raw: string): { type: string; content?: string; message?:
   }
 }
 
+function handleSsePayload(payload: { type: string; content?: string; message?: string }, options: {
+  onDelta?: (text: string) => void;
+  onComplete?: (text: string) => void;
+}): boolean {
+  if (payload.type === "complete" && payload.content) {
+    if (options.onComplete) options.onComplete(payload.content);
+    else options.onDelta?.(payload.content);
+    return true;
+  }
+  if (payload.type === "delta" && payload.content) {
+    options.onDelta?.(payload.content);
+    return true;
+  }
+  if (payload.type === "error") {
+    throw new Error(payload.message ?? "Stream error");
+  }
+  return false;
+}
+
 export async function consumeSse(
   path: string,
   options: {
     method?: string;
     body?: unknown;
-    onDelta: (text: string) => void;
+    onDelta?: (text: string) => void;
+    onComplete?: (text: string) => void;
     timeoutMs?: number;
   },
 ): Promise<void> {
+  if (!options.onDelta && !options.onComplete) {
+    throw new Error("consumeSse requires onDelta or onComplete");
+  }
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), options.timeoutMs ?? SSE_TIMEOUT_MS);
 
@@ -225,22 +282,12 @@ export async function consumeSse(
       for (const part of parts) {
         const payload = parseSseEvent(part);
         if (!payload) continue;
-        if (payload.type === "delta" && payload.content) {
-          received = true;
-          options.onDelta(payload.content);
-        }
-        if (payload.type === "error") {
-          throw new Error(payload.message ?? "Stream error");
-        }
+        if (handleSsePayload(payload, options)) received = true;
       }
     }
 
     const tail = parseSseEvent(buffer);
-    if (tail?.type === "delta" && tail.content) {
-      received = true;
-      options.onDelta(tail.content);
-    }
-    if (tail?.type === "error") throw new Error(tail.message ?? "Stream error");
+    if (tail && handleSsePayload(tail, options)) received = true;
 
     if (!received) {
       throw new Error(messages[activeLocale].errors.emptySse);

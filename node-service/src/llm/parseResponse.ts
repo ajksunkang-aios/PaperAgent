@@ -206,21 +206,33 @@ export function extractOpenAiStreamDelta(payload: unknown): string | null {
 
   const delta = asRecord(choice.delta);
   if (delta) {
+    // 流式只取 delta 增量字段；勿用 messages[]（常为累计全文）或 reasoning_content（易与 content 重复）
     return (
       asString(delta.content) ??
-      asString(delta.reasoning_content) ??
       asString(delta.text) ??
       extractTextFromContentField(delta.content)
     );
   }
 
-  const messages = choice.messages;
-  if (Array.isArray(messages)) {
-    for (const item of messages) {
-      const text = extractFromMessage(item);
-      if (text) return text;
+  return null;
+}
+
+/**
+ * 将网关返回的 chunk 规范为增量文本（处理累计全文、重复 chunk、边界重叠）
+ */
+export function normalizeStreamDelta(accumulated: string, chunk: string): string {
+  if (!chunk) return "";
+  if (!accumulated) return chunk;
+  if (chunk === accumulated) return "";
+  if (accumulated.endsWith(chunk)) return "";
+  if (chunk.startsWith(accumulated)) return chunk.slice(accumulated.length);
+  if (accumulated.startsWith(chunk)) return "";
+
+  const maxOverlap = Math.min(accumulated.length, chunk.length);
+  for (let overlap = maxOverlap; overlap > 0; overlap -= 1) {
+    if (accumulated.endsWith(chunk.slice(0, overlap))) {
+      return chunk.slice(overlap);
     }
   }
-
-  return extractFromChoice(choice);
+  return chunk;
 }

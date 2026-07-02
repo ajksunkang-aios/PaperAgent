@@ -9,7 +9,7 @@ const SPEC_TEMPLATE_ZH = `# {title}
 ## 元信息
 - **arXiv ID**: {arxiv_id}
 - **作者**: {authors}
-- **阅读日期**: {date}
+- **发布日期**: {published_date}
 
 ## 1. 问题与动机
 - **要解决什么问题**：
@@ -35,7 +35,23 @@ const SPEC_TEMPLATE_ZH = `# {title}
 ## 5. 局限与开放问题
 -
 
-## 6. 对我有什么启发
+## 6. 对系统方向的启发
+
+> 仅在与论文相关时填写；无关方向写「不适用」。
+
+### AgentOS / AIOS
+- **可复用的思想**：
+- **可跟进的方向**：
+
+### Linux 内核
+- **可复用的思想**：
+- **可跟进的方向**：
+
+### 鸿蒙内核
+- **可复用的思想**：
+- **可跟进的方向**：
+
+### 安全 OS
 - **可复用的思想**：
 - **可跟进的方向**：
 
@@ -52,7 +68,7 @@ const SPEC_TEMPLATE_EN = `# {title}
 ## Meta
 - **arXiv ID**: {arxiv_id}
 - **Authors**: {authors}
-- **Read date**: {date}
+- **Published**: {published_date}
 
 ## 1. Problem & Motivation
 - **Problem addressed**:
@@ -78,7 +94,23 @@ const SPEC_TEMPLATE_EN = `# {title}
 ## 5. Limitations & Open Questions
 -
 
-## 6. Takeaways for Me
+## 6. Takeaways for System Directions
+
+> Fill only when relevant to the paper; write "N/A" for unrelated directions.
+
+### AgentOS / AIOS
+- **Reusable ideas**:
+- **Follow-up directions**:
+
+### Linux kernel
+- **Reusable ideas**:
+- **Follow-up directions**:
+
+### HarmonyOS kernel
+- **Reusable ideas**:
+- **Follow-up directions**:
+
+### Security OS
 - **Reusable ideas**:
 - **Follow-up directions**:
 
@@ -98,10 +130,12 @@ export function buildInsightSystemPrompt(locale: AppLocale): string {
 
 Requirements:
 1. Focus on "Core Insights" — be precise and deep.
-2. Every claim must be grounded in the paper; mark uncertain items as "Not explicitly stated in the paper".
-3. Output Markdown only, no extra commentary.
-4. Write entirely in English.
-5. Follow this structure (fill in content, keep heading levels):
+2. Section 6 must evaluate AgentOS/AIOS, Linux kernel, HarmonyOS kernel, and Security OS separately; mark unrelated directions as "N/A".
+3. Every claim must be grounded in the paper; mark uncertain items as "Not explicitly stated in the paper".
+4. In Meta, use the provided arXiv published date only; do not use today's date or a read date.
+5. Output Markdown only, no extra commentary.
+6. Write entirely in English.
+7. Follow this structure (fill in content, keep heading levels):
 
 ${SPEC_TEMPLATE_EN}`;
   }
@@ -110,10 +144,12 @@ ${SPEC_TEMPLATE_EN}`;
 
 要求：
 1. 「核心观点」章节是重点，必须精准、有深度。
-2. 所有结论必须能在原文中找到依据；无法确认的内容标注「文中未明确说明」。
-3. 只输出 Markdown，不要额外解释。
-4. 全文使用中文撰写。
-5. 遵循以下结构模板（填充内容，保留标题层级）：
+2. 第 6 节须分别从 AgentOS/AIOS、Linux 内核、鸿蒙内核、安全 OS 四个方向评估；与论文无关的方向标注「不适用」。
+3. 所有结论必须能在原文中找到依据；无法确认的内容标注「文中未明确说明」。
+4. 「元信息」中的发布日期须使用提供的 arXiv 发布日期，禁止使用今天日期或阅读日期。
+5. 只输出 Markdown，不要额外解释。
+6. 全文使用中文撰写。
+7. 遵循以下结构模板（填充内容，保留标题层级）：
 
 ${SPEC_TEMPLATE_ZH}`;
 }
@@ -125,16 +161,20 @@ export function buildInsightUserPrompt(
     authors: string[];
     abstract: string;
     arxivId: string;
+    publishedDate: string | null;
     fullText: string;
   },
 ): string {
   const truncated = input.fullText.slice(0, 12_000);
+  const publishedEn = input.publishedDate ?? "Unknown";
+  const publishedZh = input.publishedDate ?? "未知";
   if (locale === "en") {
     return `Analyze the paper below and generate a SPEC insight.
 
 Title: ${input.title}
 Authors: ${input.authors.join(", ")}
 arXiv ID: ${input.arxivId}
+Published date (arXiv): ${publishedEn}
 Abstract:
 ${input.abstract}
 
@@ -147,6 +187,7 @@ ${truncated}`;
 标题: ${input.title}
 作者: ${input.authors.join(", ")}
 arXiv ID: ${input.arxivId}
+发布日期（arXiv）: ${publishedZh}
 摘要:
 ${input.abstract}
 
@@ -161,14 +202,18 @@ export function buildInsightUserPromptAbstractOnly(
     authors: string[];
     abstract: string;
     arxivId: string;
+    publishedDate: string | null;
   },
 ): string {
+  const publishedEn = input.publishedDate ?? "Unknown";
+  const publishedZh = input.publishedDate ?? "未知";
   if (locale === "en") {
     return `Generate a SPEC insight mainly from the abstract (full body unavailable).
 
 Title: ${input.title}
 Authors: ${input.authors.join(", ")}
 arXiv ID: ${input.arxivId}
+Published date (arXiv): ${publishedEn}
 Abstract:
 ${input.abstract}`;
   }
@@ -178,19 +223,42 @@ ${input.abstract}`;
 标题: ${input.title}
 作者: ${input.authors.join(", ")}
 arXiv ID: ${input.arxivId}
+发布日期（arXiv）: ${publishedZh}
 摘要:
 ${input.abstract}`;
 }
 
 export function buildChatSystemPrompt(insightMarkdown: string | null, locale: AppLocale): string {
+  const formatEn = `Output format (Markdown):
+- Answer directly. No preamble like "Based on the excerpts...".
+- Use ### for each sub-question or topic.
+- Label evidence: **In paper** or **Inference** on its own line under each heading.
+- Use bullet lists; cite excerpt tags like [2#19] when helpful.
+- Do not repeat words, do not insert spaces inside bold markers.
+- Do not repeat words or phrases.
+- Answer each sub-question exactly once; never repeat the same paragraph, sentence, or heading.
+- Keep output concise and readable.`;
+
+  const formatZh = `输出格式（Markdown）：
+- 直接回答，不要开场白（禁止「基于提供的论文片段…为您解答如下」等套话）。
+- 每个子问题用 ### 小标题。
+- 每条结论下单独一行标注：**文中明确** 或 **推断**。
+- 用简洁 bullet 列表；可引用片段编号如 [2#19]。
+- 禁止重复字词；加粗标记内不要插空格（用 **查准率** 而非 ** 查 准 率 **）。
+- 禁止重复字词或重复短语（如「基于基于」「Auto AutoMemMem」）。
+- 每个问题只回答一次，禁止重复相同段落、句子或标题。
+- 保持条理清晰、易读。`;
+
   if (locale === "en") {
     return `You are the reading assistant for "If Papers Could Talk". Answer only from the provided excerpts and SPEC insight.
 
 Rules:
-1. Distinguish "explicit in paper" vs "inference"; label inferences clearly.
-2. Be concise and accurate; cite section names when helpful.
+1. Distinguish "In paper" vs "Inference"; label clearly under each section.
+2. Be concise and accurate; cite excerpt tags when helpful.
 3. If the question is out of scope, say so clearly.
 4. Always respond in English.
+
+${formatEn}
 
 ${insightMarkdown ? `Generated SPEC insight:\n${insightMarkdown}` : "No SPEC insight yet — rely mainly on retrieved excerpts."}`;
   }
@@ -198,10 +266,12 @@ ${insightMarkdown ? `Generated SPEC insight:\n${insightMarkdown}` : "No SPEC ins
   return `你是「如果论文能说话」的论文阅读助手。请仅基于提供的论文片段与 SPEC 洞察回答用户问题。
 
 规则：
-1. 区分「文中明确」与「推断」，推断需标注。
-2. 回答简洁、准确，必要时引用 section 名称。
+1. 区分「文中明确」与「推断」，并在各小节下清晰标注。
+2. 回答简洁、准确，必要时引用片段编号。
 3. 若问题超出论文范围，请明确说明。
 4. 请用中文回答。
+
+${formatZh}
 
 ${insightMarkdown ? `已生成的 SPEC 洞察：\n${insightMarkdown}` : "尚未生成 SPEC 洞察，请主要依据检索到的论文片段回答。"}`;
 }

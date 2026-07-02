@@ -44,10 +44,10 @@ export function LlmSettingsPanel({ onSaved }: LlmSettingsPanelProps) {
   }
 
   useEffect(() => {
-    if (!open) return;
-    setLoading(true);
+    let cancelled = false;
     fetchLlmConfig()
-      .then(({ config, presets }) => {
+      .then(({ config }) => {
+        if (cancelled) return;
         setProtocol(config.protocol);
         setBaseUrl(config.baseUrl);
         setModel(config.model);
@@ -55,9 +55,27 @@ export function LlmSettingsPanel({ onSaved }: LlmSettingsPanelProps) {
         setEmbeddingModel(config.embeddingModel);
         setHasApiKey(config.hasApiKey);
         setApiKeyMasked(config.apiKeyMasked);
-        if (presets[config.protocol]) {
-          // keep loaded values; presets used by applyPreset
-        }
+      })
+      .catch(() => {
+        // 折叠摘要加载失败时保持默认值，展开面板会再次尝试
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    fetchLlmConfig()
+      .then(({ config }) => {
+        setProtocol(config.protocol);
+        setBaseUrl(config.baseUrl);
+        setModel(config.model);
+        setEmbeddingBaseUrl(config.embeddingBaseUrl);
+        setEmbeddingModel(config.embeddingModel);
+        setHasApiKey(config.hasApiKey);
+        setApiKeyMasked(config.apiKeyMasked);
       })
       .catch((err) => setMessage(err instanceof Error ? err.message : t.settings.loadFailed))
       .finally(() => setLoading(false));
@@ -164,8 +182,9 @@ export function LlmSettingsPanel({ onSaved }: LlmSettingsPanelProps) {
         <div>
           <div className="font-medium">{t.settings.title}</div>
           <div className="text-xs text-[var(--muted)]">
-            {protocol.toUpperCase()} · {model || t.settings.notSet}{" "}
-            {hasApiKey ? `· ${apiKeyMasked}` : `· ${t.settings.notConfigured}`}
+            {protocol.toUpperCase()} · {model || t.settings.notSet}
+            {hasApiKey ? ` · ${apiKeyMasked}` : ` · ${t.settings.notConfigured}`}
+            {embeddingModel ? ` · embed: ${embeddingModel}` : ""}
           </div>
         </div>
         <span className="text-[var(--muted)]">{open ? "▲" : "▼"}</span>

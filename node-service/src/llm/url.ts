@@ -29,7 +29,13 @@ export function normalizeChatBaseUrl(baseUrl: string): string {
 }
 
 export function buildEmbeddingsUrl(baseUrl: string): string {
-  return joinApiPath(normalizeChatBaseUrl(baseUrl), "embeddings");
+  const normalized = normalizeOllamaEmbedBaseUrl(baseUrl);
+  const base = normalizeChatBaseUrl(normalized);
+  if (isOllamaEmbedHost(normalized) || isOllamaEmbedHost(base)) {
+    if (base.endsWith("/api/embed")) return base;
+    return joinApiPath(base, "api/embed");
+  }
+  return joinApiPath(base, "embeddings");
 }
 
 export function buildChatCompletionsUrl(baseUrl: string): string {
@@ -52,6 +58,19 @@ export function isZhipuAnthropicHost(url: string): boolean {
   return /open\.bigmodel\.cn\/api\/anthropic/i.test(url);
 }
 
+/** Ollama 本地 Embedding：POST /api/embed，body { model, input } */
+export function isOllamaEmbedHost(url: string): boolean {
+  const normalized = normalizeBaseUrl(url);
+  return /:11434\b/.test(normalized) || /\/api\/embed$/i.test(normalized) || /\bollama\b/i.test(normalized);
+}
+
+/** Ollama 本地默认 HTTP；https://localhost:11434 会导致 fetch failed */
+export function normalizeOllamaEmbedBaseUrl(baseUrl: string): string {
+  const normalized = normalizeBaseUrl(baseUrl);
+  if (!isOllamaEmbedHost(normalized)) return normalized;
+  return normalized.replace(/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, "http://$1$2");
+}
+
 /** 智谱官方推荐 Chat 端点（Anthropic 兼容） */
 export const ZHIPU_ANTHROPIC_BASE = "https://open.bigmodel.cn/api/anthropic";
 
@@ -60,3 +79,12 @@ export const ZHIPU_EMBEDDING_BASE = "https://open.bigmodel.cn/api/paas/v4";
 
 /** 智谱官方 Embedding 模型编码 */
 export const ZHIPU_EMBEDDING_MODELS = ["embedding-2", "embedding-3"] as const;
+
+/** 存储/展示用：Ollama 只保留 host:port，不含 /api/embed */
+export function displayEmbeddingBaseUrl(baseUrl: string): string {
+  const normalized = normalizeOllamaEmbedBaseUrl(baseUrl);
+  if (isOllamaEmbedHost(normalized)) {
+    return normalized.replace(/\/api\/embed$/i, "");
+  }
+  return normalized;
+}

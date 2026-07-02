@@ -1,18 +1,21 @@
 import type { ChatMessage } from "../types.js";
 import type { LlmConfig } from "../config/llmConfig.js";
+import { dedupeChatOutput } from "./dedupeChatOutput.js";
 import {
   buildAnthropicMessagesUrl,
   buildChatCompletionsUrl,
   buildEmbeddingsUrl,
+  isOllamaEmbedHost,
   isZhipuHost,
 } from "./url.js";
-import { describeOpenAiChatResponse, extractGatewayError, extractOpenAiChatContent, extractOpenAiStreamDelta, formatChatEndpointHint } from "./parseResponse.js";
+import { describeOpenAiChatResponse, extractGatewayError, extractOpenAiChatContent, extractOpenAiStreamDelta, formatChatEndpointHint, normalizeStreamDelta } from "./parseResponse.js";
 
 async function* readOpenAiSse(body: ReadableStream<Uint8Array> | null): AsyncGenerator<string> {
   if (!body) return;
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let accumulated = "";
 
   while (true) {
     const { done, value } = await reader.read();
@@ -27,8 +30,12 @@ async function* readOpenAiSse(body: ReadableStream<Uint8Array> | null): AsyncGen
       if (!payload || payload === "[DONE]") continue;
       try {
         const json = JSON.parse(payload) as unknown;
-        const delta = extractOpenAiStreamDelta(json);
-        if (delta) yield delta;
+        const raw = extractOpenAiStreamDelta(json);
+        if (!raw) continue;
+        const delta = normalizeStreamDelta(accumulated, raw);
+        if (!delta) continue;
+        accumulated += delta;
+        yield delta;
       } catch {
         // ignore malformed chunks
       }
@@ -38,6 +45,11 @@ async function* readOpenAiSse(body: ReadableStream<Uint8Array> | null): AsyncGen
 
 export async function openAiEmbed(config: LlmConfig, texts: string[]): Promise<number[][]> {
   const endpoint = buildEmbeddingsUrl(config.embeddingBaseUrl || config.baseUrl);
+
+  if (isOllamaEmbedHost(endpoint)) {
+    return ollamaEmbed(config, texts, endpoint);
+  }
+
   const body: Record<string, unknown> = {
     model: config.embeddingModel,
     input: texts.length === 1 ? texts[0] : texts,
@@ -47,12 +59,12 @@ export async function openAiEmbed(config: LlmConfig, texts: string[]): Promise<n
     body.dimensions = 1024;
   }
 
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+
   const response = await fetch(endpoint, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      "Content-Type": "application/json",
-    },
+    headers,
     body: JSON.stringify(body),
   });
   if (!response.ok) {
@@ -61,6 +73,50 @@ export async function openAiEmbed(config: LlmConfig, texts: string[]): Promise<n
   }
   const data = (await response.json()) as { data: Array<{ embedding: number[] }> };
   return data.data.map((item) => item.embedding);
+}
+
+/** Ollama: POST /api/embed — { model, input } → { embeddings: number[][] } */
+async function ollamaEmbed(
+  config: LlmConfig,
+  texts: string[],
+  endpoint: string,
+): Promise<number[][]> {
+  const body = {
+    model: config.embeddingModel,
+    input: texts.length === 1 ? texts[0] : texts,
+  };
+
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    const hint =
+      endpoint.startsWith("https://localhost") || endpoint.startsWith("https://127.0.0.1")
+        ? " 本地 Ollama 请使用 http://localhost:11434（不要用 https）。"
+        : "";
+    throw new Error(`Ollama Embedding fetch failed at ${endpoint}: ${msg}${hint}`);
+  }
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Ollama Embedding API error (${response.status}) at ${endpoint}: ${detail}`);
+  }
+
+  const data = (await response.json()) as { embeddings?: number[][]; embedding?: number[] };
+  if (Array.isArray(data.embeddings) && data.embeddings.length > 0) {
+    return data.embeddings;
+  }
+  if (Array.isArray(data.embedding)) {
+    return [data.embedding];
+  }
+  throw new Error(`Ollama Embedding API returned empty vectors at ${endpoint}`);
 }
 
 async function collectOpenAiChatStream(config: LlmConfig, messages: ChatMessage[]): Promise<string> {
@@ -137,11 +193,11 @@ export async function openAiChatComplete(config: LlmConfig, messages: ChatMessag
   }
 
   const content = extractOpenAiChatContent(data);
-  if (content) return content;
+  if (content) return dedupeChatOutput(content);
 
   // 非流式 content 为空时，尝试流式回退
   try {
-    return await collectOpenAiChatStream(config, messages);
+    return dedupeChatOutput(await collectOpenAiChatStream(config, messages));
   } catch (streamError) {
     const streamMsg = streamError instanceof Error ? streamError.message : String(streamError);
     throwChatGatewayError(endpoint, config, data, `${rawText}; stream: ${streamMsg}`, response.status);
@@ -175,11 +231,20 @@ export async function anthropicChatComplete(config: LlmConfig, messages: ChatMes
     throw new Error(`Anthropic API error (${response.status}): ${detail}`);
   }
   const data = (await response.json()) as {
-    content?: Array<{ type?: string; text?: string }>;
+    content?: Array<{ type?: string; text?: string; thinking?: string }>;
   };
-  const content = data.content?.find((b) => b.type === "text")?.text?.trim();
-  if (!content) throw new Error("Anthropic API returned empty content");
-  return content;
+  const textBlocks =
+    data.content
+      ?.filter((block) => block.type === "text")
+      .map((block) => block.text?.trim())
+      .filter((text): text is string => Boolean(text)) ?? [];
+
+  if (textBlocks.length === 0) {
+    throw new Error("Anthropic API returned empty content");
+  }
+
+  const joined = textBlocks.length === 1 ? textBlocks[0] : textBlocks.join("\n\n");
+  return dedupeChatOutput(joined);
 }
 
 export async function* openAiChatStream(

@@ -7,6 +7,7 @@ import { initLlmConfig } from "./config/llmConfig.js";
 import { streamChat } from "./routes/chat.js";
 import {
   embedChunks,
+  exportPaperNotes,
   getPaperMeta,
   getPaperPdf,
   loadPaper,
@@ -37,6 +38,7 @@ app.get("/api/paper/pdf", getPaperPdf);
 app.post("/api/paper/embed", embedChunks);
 app.get("/api/paper/insight", streamInsight);
 app.post("/api/paper/reset", resetPaper);
+app.post("/api/paper/export", exportPaperNotes);
 app.post("/api/paper/chat", streamChat);
 
 app.listen(PORT, () => {
